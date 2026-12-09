@@ -68,7 +68,7 @@ def login():
         key=key_result["value"]
         if not key:return
         try:
-            request(token=key)
+            request({"action":"verify"},token=key)
         except Exception as exc:
             messagebox.showerror("Нет доступа","Не удалось проверить ключ или подключиться к серверу:\n"+str(exc),parent=root);return
         root.destroy()
