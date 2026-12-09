@@ -1,0 +1,45 @@
+name: Build UA ALERT Windows apps
+on:
+  push:
+    branches: [main]
+    paths:
+      - "windows-client/**"
+      - ".github/workflows/build-windows.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pip pyinstaller
+      - name: Build user app
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name "UA-ALERT" windows-client/app.py
+      - name: Build owner app
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name "UA-ALERT-OWNER" --add-data "windows-client/app.py;." windows-client/owner.py
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          Copy-Item dist/UA-ALERT.exe package/
+          Copy-Item dist/UA-ALERT-OWNER.exe package/
+          @"
+          UA ALERT for Windows
+          UA-ALERT.exe — для користувачів.
+          UA-ALERT-OWNER.exe — панель власника, тимчасовий код 1234.
+          "@ | Set-Content package/README.txt
+          Compress-Archive -Path package/* -DestinationPath UA-ALERT-Windows.zip -Force
+      - name: Publish latest download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows-latest
+          name: UA ALERT Windows
+          make_latest: true
+          files: UA-ALERT-Windows.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
