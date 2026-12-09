@@ -94,6 +94,7 @@ def panel(token):
     channel=tk.StringVar()
     bot_token=tk.StringVar()
     bot_name=tk.StringVar(value="Бот не привязан")
+    token_configured=tk.BooleanVar(value=False)
     status=tk.StringVar(value="Подключаюсь…")
 
     ttk.Checkbutton(frame,text="Разрешить работу пользовательских EXE",variable=enabled).pack(anchor="w",pady=4)
@@ -107,10 +108,12 @@ def panel(token):
     ttk.Separator(frame).pack(fill="x",pady=15)
     ttk.Label(frame,text="Telegram — публикация тревог в канал",font=("Segoe UI",13,"bold")).pack(anchor="w")
     ttk.Checkbutton(frame,text="Включить публикации в Telegram",variable=telegram_enabled).pack(anchor="w",pady=6)
-    ttk.Label(frame,text="Токен бота (вводится только здесь; не показывается обратно)").pack(anchor="w")
-    bot_entry=ttk.Entry(frame,textvariable=bot_token,show="•")
-    bot_entry.pack(fill="x",pady=(3,8));enable_paste(bot_entry)
-    ttk.Label(frame,text="Канал: @username или числовой chat_id").pack(anchor="w")
+    token_frame=ttk.Frame(frame)
+    token_frame.pack(fill="x",pady=(0,8))
+    ttk.Label(token_frame,text="Токен бота — только для первой привязки; имя бота определится автоматически").pack(anchor="w")
+    bot_entry=ttk.Entry(token_frame,textvariable=bot_token,show="•")
+    bot_entry.pack(fill="x",pady=(3,0));enable_paste(bot_entry)
+    ttk.Label(frame,text="Канал, куда публиковать тревоги: @username или числовой chat_id").pack(anchor="w")
     channel_entry=ttk.Entry(frame,textvariable=channel)
     channel_entry.pack(fill="x",pady=(3,8));enable_paste(channel_entry)
     ttk.Label(frame,textvariable=bot_name).pack(anchor="w",pady=(0,8))
@@ -127,7 +130,10 @@ def panel(token):
             tg=cfg.get("telegram") or {}
             telegram_enabled.set(tg.get("enabled") is True)
             channel.set(tg.get("channel",""))
-            bot_name.set(("Подключён: @"+tg.get("bot_username","")) if tg.get("configured") else "Бот ещё не привязан")
+            token_configured.set(tg.get("configured") is True)
+            if token_configured.get(): token_frame.pack_forget()
+            else: token_frame.pack(fill="x",pady=(0,8))
+            bot_name.set(("Бот определён автоматически: @"+tg.get("bot_username","")) if tg.get("configured") else "Нужна первичная привязка токена бота")
             status.set("🟢 Сервер подключён")
         except Exception as exc:
             status.set("🔴 "+str(exc))
@@ -136,6 +142,11 @@ def panel(token):
         try:
             seconds=int(interval.get())
             if seconds<10 or seconds>120: raise ValueError("Интервал должен быть от 10 до 120 секунд.")
+            selected_channel=channel.get().strip()
+            if telegram_enabled.get() and not selected_channel:
+                raise ValueError("Укажи Telegram-канал: @username или числовой chat_id.")
+            if telegram_enabled.get() and not token_configured.get() and not bot_token.get().strip():
+                raise ValueError("Для первой привязки нужен токен бота из BotFather. После сохранения его больше вводить не придётся.")
             cfg={
                 "enabled":enabled.get(),
                 "sound_enabled":sound.get(),
@@ -144,7 +155,7 @@ def panel(token):
                 "banner":banner.get(),
                 "telegram":{
                     "enabled":telegram_enabled.get(),
-                    "channel":channel.get().strip(),
+                    "channel":selected_channel,
                     "bot_token":bot_token.get().strip()
                 }
             }
@@ -152,7 +163,9 @@ def panel(token):
             if not result.get("ok"): raise RuntimeError(result.get("error","Не удалось сохранить настройки"))
             bot_token.set("")
             tg=result.get("config",{}).get("telegram",{})
-            bot_name.set(("Подключён: @"+tg.get("bot_username","")) if tg.get("bot_username") else ("Публикации выключены" if not telegram_enabled.get() else "Telegram подключён"))
+            token_configured.set(tg.get("configured") is True)
+            if token_configured.get(): token_frame.pack_forget()
+            bot_name.set(("Бот определён автоматически: @"+tg.get("bot_username","")) if tg.get("bot_username") else ("Публикации выключены" if not telegram_enabled.get() else "Telegram подключён"))
             status.set("🟢 Сохранено. Telegram проверен; команды получат EXE при следующей синхронизации.")
         except urllib.error.HTTPError as exc:
             try: detail=exc.read().decode("utf-8")
