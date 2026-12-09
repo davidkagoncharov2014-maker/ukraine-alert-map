@@ -40,6 +40,7 @@ jobs:
           tag_name: windows-latest
           name: UA ALERT Windows
           make_latest: true
+          overwrite_files: true
           files: UA-ALERT-Windows.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
