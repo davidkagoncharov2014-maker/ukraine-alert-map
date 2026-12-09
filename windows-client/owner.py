@@ -91,7 +91,7 @@ def panel(token):
     telegram_enabled=tk.BooleanVar(value=False)
     interval=tk.IntVar(value=20)
     banner=tk.StringVar()
-    channel=tk.StringVar()
+    channel=tk.StringVar(value="@jsjsjsjdjdjsjjsjjssj")
     bot_token=tk.StringVar()
     bot_name=tk.StringVar(value="Бот не привязан")
     token_configured=tk.BooleanVar(value=False)
@@ -129,11 +129,12 @@ def panel(token):
             banner.set(cfg.get("banner",""))
             tg=cfg.get("telegram") or {}
             telegram_enabled.set(tg.get("enabled") is True)
-            channel.set(tg.get("channel",""))
+            channel.set(tg.get("channel") or "@jsjsjsjdjdjsjjsjjssj")
             token_configured.set(tg.get("configured") is True)
             if token_configured.get(): token_frame.pack_forget()
             else: token_frame.pack(fill="x",pady=(0,8))
-            bot_name.set(("Бот определён автоматически: @"+tg.get("bot_username","")) if tg.get("configured") else "Нужна первичная привязка токена бота")
+            detected=tg.get("bot_username","")
+            bot_name.set(("Бот: @"+detected) if detected else ("Бот подключится автоматически — его имя вводить не нужно" if token_configured.get() else "Нужна первичная привязка токена бота"))
             status.set("🟢 Сервер подключён")
         except Exception as exc:
             status.set("🔴 "+str(exc))
@@ -165,7 +166,8 @@ def panel(token):
             tg=result.get("config",{}).get("telegram",{})
             token_configured.set(tg.get("configured") is True)
             if token_configured.get(): token_frame.pack_forget()
-            bot_name.set(("Бот определён автоматически: @"+tg.get("bot_username","")) if tg.get("bot_username") else ("Публикации выключены" if not telegram_enabled.get() else "Telegram подключён"))
+            detected=tg.get("bot_username","")
+            bot_name.set(("Бот: @"+detected) if detected else ("Публикации выключены" if not telegram_enabled.get() else "Бот подключён автоматически"))
             status.set("🟢 Сохранено. Telegram проверен; команды получат EXE при следующей синхронизации.")
         except urllib.error.HTTPError as exc:
             try: detail=exc.read().decode("utf-8")
