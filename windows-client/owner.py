@@ -14,6 +14,23 @@ def request(data=None, token=None):
     with urllib.request.urlopen(req,timeout=15) as response:
         return json.loads(response.read().decode("utf-8"))
 
+def enable_paste(widget):
+    """Add keyboard and right-click clipboard support to an Entry."""
+    menu=tk.Menu(widget,tearoff=0)
+    menu.add_command(label="Вставить",command=lambda: widget.event_generate("<<Paste>>"))
+    menu.add_command(label="Копировать",command=lambda: widget.event_generate("<<Copy>>"))
+    menu.add_command(label="Вырезать",command=lambda: widget.event_generate("<<Cut>>"))
+    def popup(event):
+        widget.focus_set()
+        try:
+            menu.tk_popup(event.x_root,event.y_root)
+        finally:
+            menu.grab_release()
+    widget.bind("<Button-3>",popup)
+    widget.bind("<Control-v>",lambda e:(widget.event_generate("<<Paste>>"),"break")[1])
+    widget.bind("<Control-V>",lambda e:(widget.event_generate("<<Paste>>"),"break")[1])
+    widget.bind("<Shift-Insert>",lambda e:(widget.event_generate("<<Paste>>"),"break")[1])
+
 def login():
     root=tk.Tk()
     root.title("UA ALERT — Пульт владельца")
@@ -23,10 +40,32 @@ def login():
     ttk.Label(root,text="Локальный код").pack()
     pin=ttk.Entry(root,show="•",width=28)
     pin.pack(pady=6);pin.focus_set()
+    enable_paste(pin)
+    ttk.Button(root,text="Вставить из буфера",command=lambda:pin.event_generate("<<Paste>>")).pack()
     def go():
         if pin.get()!=PIN:
             messagebox.showerror("Ошибка","Неверный локальный код",parent=root);return
-        key=simpledialog.askstring("Авторизация владельца","Вставь ключ владельца сервера:",show="•",parent=root)
+        key_window=tk.Toplevel(root)
+        key_window.title("Ключ владельца")
+        key_window.transient(root)
+        key_window.grab_set()
+        key_window.resizable(False,False)
+        ttk.Label(key_window,text="Вставь ключ владельца сервера:").pack(padx=16,pady=(14,4))
+        key_entry=ttk.Entry(key_window,width=48,show="•")
+        key_entry.pack(padx=16,pady=6)
+        enable_paste(key_entry)
+        key_result={"value":None}
+        def accept_key():
+            key_result["value"]=key_entry.get().strip()
+            key_window.destroy()
+        key_buttons=ttk.Frame(key_window)
+        key_buttons.pack(pady=(4,14))
+        ttk.Button(key_buttons,text="Вставить",command=lambda:key_entry.event_generate("<<Paste>>")).pack(side="left",padx=4)
+        ttk.Button(key_buttons,text="Продолжить",command=accept_key).pack(side="left",padx=4)
+        key_entry.bind("<Return>",lambda _e:accept_key())
+        key_entry.focus_set()
+        root.wait_window(key_window)
+        key=key_result["value"]
         if not key:return
         try:
             request(token=key)
@@ -69,9 +108,11 @@ def panel(token):
     ttk.Label(frame,text="Telegram — публикация тревог в канал",font=("Segoe UI",13,"bold")).pack(anchor="w")
     ttk.Checkbutton(frame,text="Включить публикации в Telegram",variable=telegram_enabled).pack(anchor="w",pady=6)
     ttk.Label(frame,text="Токен бота (вводится только здесь; не показывается обратно)").pack(anchor="w")
-    ttk.Entry(frame,textvariable=bot_token,show="•").pack(fill="x",pady=(3,8))
+    bot_entry=ttk.Entry(frame,textvariable=bot_token,show="•")
+    bot_entry.pack(fill="x",pady=(3,8));enable_paste(bot_entry)
     ttk.Label(frame,text="Канал: @username или числовой chat_id").pack(anchor="w")
-    ttk.Entry(frame,textvariable=channel).pack(fill="x",pady=(3,8))
+    channel_entry=ttk.Entry(frame,textvariable=channel)
+    channel_entry.pack(fill="x",pady=(3,8));enable_paste(channel_entry)
     ttk.Label(frame,textvariable=bot_name).pack(anchor="w",pady=(0,8))
     ttk.Label(frame,text="Бот должен быть добавлен в канал администратором с правом публикации. Токен хранится на сервере и не передаётся пользовательским EXE.",wraplength=520,foreground="#555").pack(anchor="w")
 
