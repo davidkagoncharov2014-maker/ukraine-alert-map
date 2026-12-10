@@ -1,4 +1,4 @@
-import json, threading, urllib.request, webbrowser, subprocess, winsound, queue
+import json, threading, urllib.request, subprocess, winsound, queue
 import tkinter as tk
 from tkinter import ttk, messagebox
 
@@ -40,24 +40,57 @@ class App:
         self.busy=False
         self.previous=None
         self.poll_seconds=20
+        self.map_window=None
+        self.map_open=False
+        self.pulse_on=False
         self.status=tk.StringVar(value="Подключение к серверу…")
         self.info=tk.StringVar(value="Ожидание подтверждённого официального снимка")
         self.banner=tk.StringVar(value="")
         frame=ttk.Frame(root,padding=18);frame.pack(fill="both",expand=True)
         ttk.Label(frame,text="🇺🇦 UA ALERT",font=("Segoe UI",23,"bold")).pack(anchor="w")
         ttk.Label(frame,text="Отдельная программа Windows",font=("Segoe UI",10)).pack(anchor="w",pady=(0,14))
-        ttk.Label(frame,textvariable=self.status,font=("Segoe UI",11,"bold")).pack(anchor="w")
+        status_row=ttk.Frame(frame);status_row.pack(anchor="w",fill="x")
+        self.pulse_label=ttk.Label(status_row,text="●",font=("Segoe UI",13,"bold"),foreground="#18a558")
+        self.pulse_label.pack(side="left",padx=(0,7))
+        ttk.Label(status_row,textvariable=self.status,font=("Segoe UI",11,"bold")).pack(side="left")
         ttk.Label(frame,textvariable=self.info,wraplength=540,justify="left").pack(anchor="w",pady=14)
         ttk.Label(frame,textvariable=self.banner,wraplength=540,foreground="#9a5900").pack(anchor="w")
         row=ttk.Frame(frame);row.pack(fill="x",pady=14)
-        ttk.Button(row,text="Открыть карту",command=lambda:webbrowser.open(MAP)).pack(side="left")
+        ttk.Button(row,text="Открыть карту в программе",command=self.open_map).pack(side="left")
         ttk.Button(row,text="Проверить сейчас",command=self.poll).pack(side="left",padx=8)
         ttk.Button(row,text="Свернуть",command=root.withdraw).pack(side="right")
         ttk.Separator(frame).pack(fill="x",pady=8)
         ttk.Label(frame,text="Если сервер недоступен или официальный снимок устарел, приложение не объявляет отбой. Всегда сверяйтесь с официальными оповещениями.",wraplength=540,foreground="#555").pack(anchor="w")
         root.protocol("WM_DELETE_WINDOW",root.withdraw)
         root.after(300,self.poll)
+        root.after(500,self.animate_status)
         root.after(150,self.drain_events)
+
+    def animate_status(self):
+        self.pulse_on=not self.pulse_on
+        self.pulse_label.configure(foreground="#18a558" if self.pulse_on else "#79c99b")
+        self.root.after(500,self.animate_status)
+
+    def open_map(self):
+        if self.map_open:
+            return
+        try:
+            import webview
+        except ImportError:
+            messagebox.showerror("Карта недоступна","Встроенный компонент карты не установлен. Переустанови последнюю версию UA ALERT.",parent=self.root)
+            return
+        try:
+            self.map_window=webview.create_window("UA ALERT — Карта тривог",MAP,width=1280,height=820,min_size=(900,600))
+            self.map_window.events.closed += self.map_closed
+            self.map_open=True
+            threading.Thread(target=lambda:webview.start(gui="edgechromium",debug=False),daemon=True).start()
+        except Exception as error:
+            self.map_open=False
+            messagebox.showerror("Не удалось открыть карту",str(error),parent=self.root)
+
+    def map_closed(self):
+        self.map_open=False
+        self.map_window=None
 
     def poll(self):
         if self.busy:return
