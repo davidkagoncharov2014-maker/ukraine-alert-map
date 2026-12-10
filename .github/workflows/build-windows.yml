@@ -25,7 +25,7 @@ jobs:
           cache: true
 
       - name: Configure native C++ application
-        run: cmake -S windows-client/cpp -B build-cpp -A x64 -DCMAKE_PREFIX_PATH="$env:Qt6_DIR"
+        run: cmake -S windows-client/cpp -B build-cpp -A x64 -DQt6_DIR="$env:Qt6_DIR"
 
       - name: Build native C++ application
         run: cmake --build build-cpp --config Release
@@ -33,6 +33,7 @@ jobs:
       - name: Deploy Qt runtime
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Force -Path package | Out-Null
           $exe = Resolve-Path "build-cpp/Release/UA-ALERT.exe"
           windeployqt --release --compiler-runtime --webengine --dir package "$exe"
           Copy-Item $exe package/UA-ALERT.exe -Force
